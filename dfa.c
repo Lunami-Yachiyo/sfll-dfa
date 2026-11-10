@@ -189,7 +189,8 @@ uint16_t dfa_k31_with_sfll(
     int roundtext_record_r30[],
     uint16_t round_key_r31,
     int roundkey_record_r31[],
-    int sfll_key[16]){
+    int sfll_key[16],
+    uint16_t *input_sfll_key){
 
     uint16_t delta[] = {
         0, 0, 0, 0,
@@ -202,7 +203,6 @@ uint16_t dfa_k31_with_sfll(
 
     int pos = find_fault_pos(delta[3]);
     //printf("%d\n", pos);
-    //printf("%016b %016b %016b\n", delta[3], delta[4], delta[5]);
 
     if ((pos != -1) && (check_delta(delta[4], pos) == 0)){
         int tmp = GETBIT(delta[4], pos);
@@ -221,6 +221,9 @@ uint16_t dfa_k31_with_sfll(
         roundtext_record_r30[(pos+5)%16] = tmp;
         uint16_t roundtext = transfer_to_number(roundtext_record_r30);
         round_key_r31 = roundtext ^ round_func(true_ciphertext[1]) ^ true_ciphertext[0];
+
+        *input_sfll_key = transfer_to_number(sfll_key);
+        printf("%04x\n", *input_sfll_key);
 
     } else {
         recover_sfll_bits(delta[3], delta[4], pos, sfll_key);
@@ -247,41 +250,34 @@ uint16_t dfa_k30_with_sfll(
     uint16_t true_roundtext_r30 = true_ciphertext[0] ^ round_key_r31 ^ round_func(true_ciphertext[1]);
     uint16_t fault_roundtext_r30 = fault_ciphertext[0] ^ round_key_r31 ^ round_func(fault_ciphertext[1]);
 
-    //RECOVER REAL STATES
-    /*
-    uint16_t real_true_ciphertext = true_ciphertext[1] ^
-        sfll_triggered(true_ciphertext[1], transfer_to_number(sfll_key), hamming_distance);
-    uint16_t real_fault_ciphertext = fault_ciphertext[1] ^ 
-        sfll_triggered(fault_ciphertext[1], transfer_to_number(sfll_key), hamming_distance);
-    uint16_t real_true_roundtext_r30 = true_ciphertext[0] ^ round_key_r31 ^ round_func(real_true_ciphertext);
-    uint16_t real_fault_roundtext_r30 = fault_ciphertext[0] ^ round_key_r31 ^ round_func(real_fault_ciphertext);
-    
-    delta[4] = real_true_ciphertext ^ real_fault_ciphertext;
-    delta[3] = real_true_roundtext_r30 ^ real_fault_roundtext_r30;
-    delta[2] = delta[4] ^ round_func(real_true_roundtext_r30) ^ round_func(real_fault_roundtext_r30);
-    */
-
     delta[4] = true_ciphertext[1] ^ fault_ciphertext[1];
     delta[3] = true_roundtext_r30 ^ fault_roundtext_r30;
     delta[2] = delta[4] ^ round_func(true_roundtext_r30) ^ round_func(fault_roundtext_r30);
 
+    //printf("ORIGINAL DELTA = %x %x %x %x\n", delta[2], delta[3], delta[4], delta[5]);
     int pos = find_fault_pos(delta[2]);
     
-    
     //printf("POS = %d\n", pos);
-    
-    /*
-    printf("TRUE:                   %016b %016b %016b\n", real_true_roundtext_r30, real_true_ciphertext, true_ciphertext[0]);
-    printf("FAULT:                  %016b %016b %016b\n", real_fault_roundtext_r30, real_fault_ciphertext, fault_ciphertext[0]);
-    printf("DELTA: %016b %016b %016b %016b\n", delta[2], delta[3], delta[4], delta[5]);
-    printf("ORIGINAL = %016b %016b\n", true_ciphertext[1], fault_ciphertext[1]);
-    printf("SFLL =     %016b %016b\n", transfer_to_number(sfll_key), transfer_to_number(sfll_key));
-    printf("SUM =      %016b %016b\n", true_ciphertext[1] ^ transfer_to_number(sfll_key), fault_ciphertext[1] ^ transfer_to_number(sfll_key));
-    */
-    
 
     //WHEN DELTA2 AND DELTA3 ARE BOTH LEGAL
     if ((pos != -1) && (check_delta(delta[3], pos) == 0)) {
+        //printf("ORINIGAL = %016b %016b %016b %016b\n",delta[2], delta[3], delta[4], delta[5]);
+
+        int tmp = GETBIT(delta[3], pos);
+        roundtext_record_r29[(pos+11)%16] = tmp;
+        tmp = GETBIT(delta[3], pos+5);
+        roundtext_record_r29[(pos+5)%16] = tmp;
+        uint16_t roundtext = transfer_to_number(roundtext_record_r29);
+        round_key_r30 = roundtext ^ round_func(true_roundtext_r30) ^ true_ciphertext[1];
+
+        //printf("%x %x\n", roundtext, round_key_r30);
+    }
+
+    //WHEN ONLY DELTA2 IS LEGAL
+    if ((pos != -1) && (check_delta(delta[3], pos) != 0)) {
+        //printf("ORINIGAL = %016b %016b %016b %016b\n",delta[2], delta[3], delta[4], delta[5]);
+        delta[3] = delta[3] ^ transfer_to_number(sfll_key);
+
         int tmp = GETBIT(delta[3], pos);
         roundtext_record_r29[(pos+11)%16] = tmp;
         tmp = GETBIT(delta[3], pos+5);
@@ -316,8 +312,10 @@ uint16_t dfa_k30_with_sfll(
     //WHEN SFLL KEY IS NOT RECOVERED
     if ((pos != -1) && (check_delta(delta[3], pos) == -1) && (sfll_recovered(sfll_key) == 0)){
         recover_sfll_bits(delta[2], delta[3], pos, sfll_key);
-        //print_sfll_key_record(sfll_key);   
+        print_sfll_key_record(sfll_key);   
     }
+
+    //printf("\n");
     return round_key_r30;
 }
 
@@ -352,6 +350,7 @@ uint16_t dfa_k29_with_sfll(
     
     /*
     printf("ORINIGAL = %016b %016b %016b %016b %016b\n",delta[1], delta[2], delta[3], delta[4], delta[5]);
+    
     printf("NEW =      %016b %016b %016b %016b %016b\n",
         delta[1] ^ transfer_to_number(sfll_key),
         delta[2] ^ transfer_to_number(sfll_key),
@@ -385,6 +384,10 @@ uint16_t dfa_k29_with_sfll(
         pos = find_delta_pattern(delta[2]);
         //printf("*******************%d %016b\n", pos, delta[2]);
     }
+
+    pos = find_delta_pattern(delta[2]);
+    //printf("*******************%d %016b\n", pos, delta[2]);
+
 
     if (sfll_recovered(sfll_key) == 1){
         int tmp = GETBIT(delta[2], pos);
@@ -436,7 +439,7 @@ uint16_t dfa_k28_with_sfll(
     delta[0] = delta[2] ^ round_func(true_roundtext_r28) ^ round_func(fault_roundtext_r28);
 
     int pos = find_fault_pos(delta[0]);
-    /*
+    
     printf("%d\n", pos);
     printf("ORINIGAL =%016b %016b %016b %016b %016b %016b\n", delta[0], delta[1], delta[2], delta[3], delta[4], delta[5]);
     printf("NEW = %016b %016b %016b %016b %016b %016b\n",
@@ -447,7 +450,7 @@ uint16_t dfa_k28_with_sfll(
         delta[4] ^ transfer_to_number(sfll_key),
         delta[5] ^ transfer_to_number(sfll_key)
     );
-    */
+    
     
     if (pos == -1) {
         delta[0] = delta[0] ^ transfer_to_number(sfll_key);
@@ -464,7 +467,7 @@ uint16_t dfa_k28_with_sfll(
         }
         
         uint16_t roundtext = 0;
-        if (pos != 1){
+        if (pos != -1){
             int tmp = GETBIT(delta[1], pos);
             roundtext_record_r27[(pos+11)%16] = tmp;
             tmp = GETBIT(delta[1], pos+5);

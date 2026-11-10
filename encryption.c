@@ -161,7 +161,7 @@ void fault_ll_encryption(uint16_t keys[], uint16_t ciphertext[], int fault_round
     //32 ROUNDS ENCRYPTION OVER
 }
 
-void true_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], uint16_t sfll){
+void true_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], uint16_t sfll, uint16_t *input_sfll_key){
     int idx;
     uint16_t temp;
     uint16_t constant = 0xFFFC;
@@ -169,11 +169,23 @@ void true_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], uint16_t sfll)
     
     //32 ROUNDS ENCRYPTION
     for (idx = 0; idx < NUM_ROUNDS; idx++) {
-        //printf("%02d before = %016b", idx, ciphertext[0]);
-        if (hamming_weight(ciphertext[0]) == HAMMING_VALUE){
+        
+        //printf("%02d %04x %04x\n", idx, ciphertext[0], ciphertext[1]);
+
+        uint16_t original_input = ciphertext[0];
+        // STRIP PART
+        if (hamming_distance_uint16(original_input, sfll) == HAMMING_VALUE){
             ciphertext[0] = ciphertext[0] ^ sfll;
+            //printf("\tstripped\n");
         }
-        //printf("after = %016b\n", ciphertext[0]);
+        //STRIP PART OVER
+
+        //RESTORE PART
+        if (hamming_distance_uint16(original_input, input_sfll_key) == HAMMING_VALUE){
+            ciphertext[0] = ciphertext[0] ^ sfll;
+            //printf("\trestored\n");
+        }
+        //RESTORE PART OVER
 
         ROUND32(
                 keys[0],
@@ -201,7 +213,7 @@ void true_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], uint16_t sfll)
     //32 ROUNDS ENCRYPTION OVER
 }
 
-void fault_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], int fault_round, int fault_pos, uint16_t sfll){
+void fault_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], int fault_round, int fault_pos, uint16_t sfll, uint16_t *input_sfll_key){
     int idx;
     uint16_t temp;
     uint16_t constant = 0xFFFC;
@@ -209,11 +221,23 @@ void fault_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], int fault_rou
     
     //32 ROUNDS ENCRYPTION
     for (idx = 0; idx < NUM_ROUNDS; idx++) {
-        //printf("%02d before = %016b", idx, ciphertext[0]);
-        if (hamming_weight(ciphertext[0]) == HAMMING_VALUE){
+        
+        //printf("%02d %04x %04x\n", idx, ciphertext[0], ciphertext[1]);
+
+        uint16_t original_input = ciphertext[0];
+        // STRIP PART
+        if (hamming_distance_uint16(original_input, sfll) == HAMMING_VALUE){
             ciphertext[0] = ciphertext[0] ^ sfll;
+            //printf("\tstripped\n");
         }
-        //printf("after = %016b\n", ciphertext[0]);
+        //STRIP PART OVER
+
+        //RESTORE PART
+        if (hamming_distance_uint16(original_input, input_sfll_key) == HAMMING_VALUE){
+            ciphertext[0] = ciphertext[0] ^ sfll;
+            //printf("\trestored\n");
+        }
+        //RESTORE PART OVER
 
         if (idx == fault_round){
             ciphertext[0] = FLIPBIT(ciphertext[0], fault_pos);

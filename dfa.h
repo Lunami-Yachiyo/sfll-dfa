@@ -43,7 +43,8 @@ uint16_t dfa_k31_with_sfll(
     int roundtext_record_r30[],
     uint16_t round_key_r31,
     int roundkey_record_r31[],
-    int sfll_key[16]
+    int sfll_key[16],
+    uint16_t *input_sfll_key
 );
 
 uint16_t dfa_k30_with_sfll(

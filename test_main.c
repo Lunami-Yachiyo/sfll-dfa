@@ -20,9 +20,7 @@ int main(){
     
     uint16_t sfll = 0;
     while (sfll == 0) sfll = rand();
-    sfll = 0x7468;
-    //sfll = 0xABD7;
-    //sfll = 0xCE0;
+    sfll = 0x5bec;
     printf("sfll = %x\n", sfll);
 
     int roundtext_record[6][16] = {0};
@@ -34,13 +32,15 @@ int main(){
     }
     uint16_t round_key[4] = {0};
     int sfll_key[16]; for (int idx=0; idx<16; idx++) sfll_key[idx] = -1;
+    FILE *fp = fopen("encryption.txt", "w");
+    fclose(fp);
     //STEP 1 OVER
 
     //STEP 2 GET TRUE AND FAULT CIPHERTEXT
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
     uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
-    test_true_sfll_encryption(keys, plaintext, sfll);
+    true_sfll_encryption(keys, plaintext, sfll);
     true_ciphertext[0] = plaintext[0];
     true_ciphertext[1] = plaintext[1];
     printf("TRUE CIPHERTEXT = %x %x\n", true_ciphertext[0], true_ciphertext[1]);
@@ -53,7 +53,7 @@ int main(){
     uint16_t plaintext[] = {text32[0], text32[1]};
     uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
     int injection_pos = rand() % 16;
-    test_fault_sfll_encryption(keys, plaintext, 30, idx, sfll);
+    fault_sfll_encryption(keys, plaintext, 30, idx, sfll);
     uint16_t fault_ciphertext[2] = {plaintext[0], plaintext[1]};
     //printf("FAULT CIPHERTEXT = %x %x\n", fault_ciphertext[0],fault_ciphertext[1]);
     round_key[3] = dfa_k31_with_sfll(
@@ -67,7 +67,31 @@ int main(){
     }  
     printf("K31 = %4x\n", round_key[3]);
     //STEP 3 OVER
+
+    //STEP 3 GET K31
+    for (int idx=0; idx<16; idx++)
+    {
+    uint16_t plaintext[] = {text32[0], text32[1]};
+    uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
+    int injection_pos = rand() % 16;
+    fault_sfll_encryption(keys, plaintext, 30, idx, sfll);
+    uint16_t fault_ciphertext[2] = {plaintext[0], plaintext[1]};
+    //printf("FAULT CIPHERTEXT = %x %x\n", fault_ciphertext[0],fault_ciphertext[1]);
+    round_key[3] = dfa_k31_with_sfll(
+        true_ciphertext,
+        fault_ciphertext,
+        roundtext_record[3],
+        round_key[3],
+        roundkey_record[3],
+        sfll_key
+    );    
+    }  
+    printf("K31 = %4x\n", round_key[3]);
+    //STEP 3 OVER
+
     }
+
+
 
     return 0;
 }

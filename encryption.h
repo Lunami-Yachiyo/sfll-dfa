@@ -34,7 +34,8 @@ void fault_ll_encryption(
 void true_sfll_encryption(
     uint16_t keys[],
     uint16_t ciphertext[],
-    uint16_t sfll
+    uint16_t sfll,
+    uint16_t *input_sfll_key
 );
 
 void fault_sfll_encryption(
@@ -42,7 +43,8 @@ void fault_sfll_encryption(
     uint16_t ciphertext[],
     int fault_round,
     int fault_pos,
-    uint16_t sfll
+    uint16_t sfll,
+    uint16_t *input_sfll_key
 );
 
 void test_true_sfll_encryption(
