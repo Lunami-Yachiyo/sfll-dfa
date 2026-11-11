@@ -23,7 +23,7 @@ int main(){
     
     uint16_t sfll = 0;
     while (sfll == 0) sfll = rand();
-    sfll = 0x5bec;
+    //sfll = 0x5bec;
     printf("sfll = %x\n", sfll);
     //uint16_t input_sfll_key = sfll;
     uint16_t input_sfll_key = 0;
@@ -53,14 +53,14 @@ int main(){
     //STEP 2 OVER
 
 
-
+    
     //STEP 3 GET K31
-    for (int idx=0; idx<100; idx++)
+    for (int idx=0; idx<16; idx++)
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
     uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
     int injection_pos = rand() % 16;
-    fault_sfll_encryption(keys, plaintext, 30, injection_pos, sfll, &input_sfll_key);
+    fault_sfll_encryption(keys, plaintext, 30, idx, sfll, &input_sfll_key);
     uint16_t fault_ciphertext[2] = {plaintext[0], plaintext[1]};
     //printf("FAULT CIPHERTEXT = %x %x\n", fault_ciphertext[0],fault_ciphertext[1]);
     round_key[3] = dfa_k31_with_sfll(
@@ -85,7 +85,7 @@ int main(){
     uint16_t plaintext[] = {text32[0], text32[1]};
     uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
     int injection_pos = rand() % 16;
-    fault_sfll_encryption(keys, plaintext, 29, idx, sfll, input_sfll_key);
+    fault_sfll_encryption(keys, plaintext, 29, idx, sfll, &input_sfll_key);
     uint16_t fault_ciphertext[2] = {plaintext[0], plaintext[1]};
     //printf("FAULT CIPHERTEXT = %x %x\n", fault_ciphertext[0],fault_ciphertext[1]);
     round_key[2] = dfa_k30_with_sfll(
@@ -107,7 +107,7 @@ int main(){
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
     uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
-    fault_sfll_encryption(keys, plaintext, 28, idx, sfll, input_sfll_key);
+    fault_sfll_encryption(keys, plaintext, 28, idx, sfll, &input_sfll_key);
     uint16_t fault_ciphertext[2] = {plaintext[0], plaintext[1]};
     //printf("FAULT CIPHERTEXT = %x %x\n", fault_ciphertext[0],fault_ciphertext[1]);
     round_key[1] = dfa_k29_with_sfll(
@@ -130,7 +130,7 @@ int main(){
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
     uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
-    fault_sfll_encryption(keys, plaintext, 27, idx, sfll, input_sfll_key);
+    fault_sfll_encryption(keys, plaintext, 27, idx, sfll, &input_sfll_key);
     uint16_t fault_ciphertext[2] = {plaintext[0], plaintext[1]};
     //printf("FAULT CIPHERTEXT = %x %x\n", fault_ciphertext[0],fault_ciphertext[1]);
     round_key[0] = dfa_k28_with_sfll(

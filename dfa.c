@@ -199,7 +199,7 @@ uint16_t dfa_k31_with_sfll(
     };
     delta[3] = delta[5] ^ round_func(true_ciphertext[1]) ^ round_func(fault_ciphertext[1]);
 
-    //printf("%016b %016b %016b\n", delta[3], delta[4], delta[5]);
+    printf("%016b %016b %016b\n", delta[3], delta[4], delta[5]);
 
     int pos = find_fault_pos(delta[3]);
     //printf("%d\n", pos);
@@ -213,7 +213,10 @@ uint16_t dfa_k31_with_sfll(
         round_key_r31 = roundtext ^ round_func(true_ciphertext[1]) ^ true_ciphertext[0];
 
         //printf("%x %x\n", roundtext, round_key_r31);
-    } else if (sfll_recovered(sfll_key) == 1) {
+    } 
+    
+    /*
+    else if (sfll_recovered(sfll_key) == 1) {
         delta[4] = delta[4] ^ transfer_to_number(sfll_key);
         int tmp = GETBIT(delta[4], pos);
         roundtext_record_r30[(pos+11)%16] = tmp;
@@ -223,12 +226,13 @@ uint16_t dfa_k31_with_sfll(
         round_key_r31 = roundtext ^ round_func(true_ciphertext[1]) ^ true_ciphertext[0];
 
         *input_sfll_key = transfer_to_number(sfll_key);
-        printf("%04x\n", *input_sfll_key);
+        //printf("%04x\n", *input_sfll_key);
 
     } else {
         recover_sfll_bits(delta[3], delta[4], pos, sfll_key);
         //print_sfll_key_record(sfll_key);
     }
+    */
 
     return round_key_r31;
 }
