@@ -24,6 +24,7 @@ int main(){
     uint16_t sfll = 0;
     while (sfll == 0) sfll = rand();
     //sfll = 0x5bec;
+    sfll = 0x3685;
     printf("sfll = %x\n", sfll);
     //uint16_t input_sfll_key = sfll;
     uint16_t input_sfll_key = 0;
