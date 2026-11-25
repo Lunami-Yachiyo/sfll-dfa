@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <stdint.h>
+#include "dfa_delta_correction.h"
+#include "recover_x29_from_deltas.h"
 
 #define GETBIT(x, k) (((x) >> ((k) & 15)) & 1u)
 #define FLIPBIT(x, k) ((x) ^ (1u << ((k) & 15)))
@@ -199,10 +201,21 @@ uint16_t dfa_k31_with_sfll(
     };
     delta[3] = delta[5] ^ round_func(true_ciphertext[1]) ^ round_func(fault_ciphertext[1]);
 
-    printf("%016b %016b %016b\n", delta[3], delta[4], delta[5]);
+    //printf("%016b %016b %016b\n", delta[3], delta[4], delta[5]);
 
     int pos = find_fault_pos(delta[3]);
-    //printf("%d\n", pos);
+
+    //FIX DIFFERENCE
+    if (pos == -1){
+        delta[3] ^= 0x0001;
+        pos = find_fault_pos(delta[3]);
+        //printf("%d\n", pos);
+    }
+
+    if (check_delta(delta[4], pos) != 0){
+        delta[4] ^= 0x0001;
+    }
+    //FIX DIFFERENCE OVER
 
     if ((pos != -1) && (check_delta(delta[4], pos) == 0)){
         int tmp = GETBIT(delta[4], pos);
@@ -237,13 +250,122 @@ uint16_t dfa_k31_with_sfll(
     return round_key_r31;
 }
 
+uint16_t dfa_x29_with_sfll(
+    uint16_t true_ciphertext[],
+    uint16_t fault_ciphertext[],
+    int roundtext_record_r29[],
+    uint16_t round_key_r31,
+    uint16_t round_key_r30,
+    int sfll_key[16],
+    uint16_t *input_sfll_key
+){
+    (void)round_key_r30;
+    (void)sfll_key;
+    (void)input_sfll_key;
+
+    uint16_t delta[] = {
+        0, 0, 0, 0,
+        true_ciphertext[1] ^ fault_ciphertext[1],
+        true_ciphertext[0] ^ fault_ciphertext[0]
+    };
+
+    uint16_t true_roundtext_r30 =
+        true_ciphertext[0]
+        ^ round_key_r31
+        ^ round_func(true_ciphertext[1]);
+
+    uint16_t fault_roundtext_r30 =
+        fault_ciphertext[0]
+        ^ round_key_r31
+        ^ round_func(fault_ciphertext[1]);
+
+    delta[3] =
+        true_roundtext_r30 ^ fault_roundtext_r30;
+
+    delta[2] =
+        delta[4]
+        ^ round_func(true_roundtext_r30)
+        ^ round_func(fault_roundtext_r30);
+
+    // STEP 1: 读取之前恢复的 X29 比特
+
+    X29Recovery state = {0};
+
+    for (int i = 0; i < 16; i++) {
+
+        if (roundtext_record_r29[i] != -1) {
+
+            state.known_mask |= (uint16_t)(1u << i);
+
+            if (roundtext_record_r29[i] == 1) {
+                state.value |= (uint16_t)(1u << i);
+            }
+        }
+    }
+
+    // STEP 2: 使用原始差分恢复更多 X29 比特
+
+    int pos = -1;
+
+    int success = recover_x29_from_deltas(
+        delta[2],
+        delta[3],
+        delta[4],
+        delta[5],
+        &state,
+        &pos
+    );
+
+    if (!success) {
+        printf("X29 RECOVERY FAILED\n");
+        return 0;
+    }
+
+    // STEP 3: 保存新恢复的 X29 比特
+
+    for (int i = 0; i < 16; i++) {
+
+        if (state.known_mask & (1u << i)) {
+
+            roundtext_record_r29[i] =
+                (state.value >> i) & 1u;
+        }
+    }
+
+    // STEP 4: 输出目前的恢复状态
+
+    printf(
+        "POS = %d, X29 = %04X, KNOWN = %04X\n",
+        pos,
+        state.value,
+        state.known_mask
+    );
+
+    // STEP 5: 判断是否完成恢复
+
+    if (x29_complete(&state)) {
+
+        printf(
+            "X29 RECOVERED = %04X\n",
+            state.value
+        );
+
+        return state.value;
+    }
+
+    // 尚未恢复全部16位
+    return 0;
+}
+
 uint16_t dfa_k30_with_sfll(
     uint16_t true_ciphertext[],
     uint16_t fault_ciphertext[],
     int roundtext_record_r29[],
     uint16_t round_key_r31,
     uint16_t round_key_r30,
-    int sfll_key[16]){
+    int sfll_key[16],
+    uint16_t *input_sfll_key,
+    uint16_t x29){
 
     uint16_t delta[] = {
         0, 0, 0, 0,
@@ -258,14 +380,48 @@ uint16_t dfa_k30_with_sfll(
     delta[3] = true_roundtext_r30 ^ fault_roundtext_r30;
     delta[2] = delta[4] ^ round_func(true_roundtext_r30) ^ round_func(fault_roundtext_r30);
 
-    //printf("ORIGINAL DELTA = %x %x %x %x\n", delta[2], delta[3], delta[4], delta[5]);
+    //printf("ORIGINAL DELTA = %016b %016b %016b %016b\n", delta[2], delta[3], delta[4], delta[5]);
     int pos = find_fault_pos(delta[2]);
     
-    //printf("POS = %d\n", pos);
+    // STEP 1: Correct SFLL-affected differences
+    DeltaCorrection corrected = correct_deltas(
+        delta[2],
+        delta[3],
+        delta[4],
+        delta[5],
+        true_ciphertext[0],
+        true_ciphertext[1],
+        round_key_r31,
+        x29
+    );
+
+    // STEP 2: Check whether correction succeeded
+    if (!corrected.ok) {
+        printf("DELTA CORRECTION FAILED\n");
+        return round_key_r30;
+    }
+
+    // STEP 3: Update differences
+    delta[2] = corrected.delta2;
+    delta[3] = corrected.delta3;
+    delta[4] = corrected.delta4;
+    delta[5] = corrected.delta5;
+
+    // STEP 4: Print corrected differences
+    printf(
+        "CORRECTED DELTA = %016b %016b %016b %016b\n",
+        delta[2],
+        delta[3],
+        delta[4],
+        delta[5]
+    );
+
+    pos = find_fault_pos(delta[2]);
 
     //WHEN DELTA2 AND DELTA3 ARE BOTH LEGAL
+    true_roundtext_r30 = corrected.x30_true;
     if ((pos != -1) && (check_delta(delta[3], pos) == 0)) {
-        //printf("ORINIGAL = %016b %016b %016b %016b\n",delta[2], delta[3], delta[4], delta[5]);
+        printf("ORINIGAL = %016b %016b %016b %016b\n",delta[2], delta[3], delta[4], delta[5]);
 
         int tmp = GETBIT(delta[3], pos);
         roundtext_record_r29[(pos+11)%16] = tmp;
@@ -275,48 +431,6 @@ uint16_t dfa_k30_with_sfll(
         round_key_r30 = roundtext ^ round_func(true_roundtext_r30) ^ true_ciphertext[1];
 
         //printf("%x %x\n", roundtext, round_key_r30);
-    }
-
-    //WHEN ONLY DELTA2 IS LEGAL
-    if ((pos != -1) && (check_delta(delta[3], pos) != 0)) {
-        //printf("ORINIGAL = %016b %016b %016b %016b\n",delta[2], delta[3], delta[4], delta[5]);
-        delta[3] = delta[3] ^ transfer_to_number(sfll_key);
-
-        int tmp = GETBIT(delta[3], pos);
-        roundtext_record_r29[(pos+11)%16] = tmp;
-        tmp = GETBIT(delta[3], pos+5);
-        roundtext_record_r29[(pos+5)%16] = tmp;
-        uint16_t roundtext = transfer_to_number(roundtext_record_r29);
-        round_key_r30 = roundtext ^ round_func(true_roundtext_r30) ^ true_ciphertext[1];
-
-        //printf("%x %x\n", roundtext, round_key_r30);
-    }
-
-    //WHEN DELTA2 IS NOT LEGAL
-    if ((pos == -1) && (sfll_recovered(sfll_key) == 1)) {
-        delta[2] = delta[2] ^ transfer_to_number(sfll_key);
-        pos = find_fault_pos(delta[2]);
-        //printf("REAL POS = %d\n", pos);
-        //printf("ORINIGAL = %016b %016b %016b %016b\n",delta[2], delta[3], delta[4], delta[5]);
-
-        //WHEN DELTA3 IS NOT LEGAL
-        if (check_delta(delta[3], pos) == -1) {
-            delta[3] = delta[3] ^ transfer_to_number(sfll_key);
-        }
-        int tmp = GETBIT(delta[3], pos);
-        roundtext_record_r29[(pos+11)%16] = tmp;
-        tmp = GETBIT(delta[3], pos+5);
-        roundtext_record_r29[(pos+5)%16] = tmp;
-        uint16_t roundtext = transfer_to_number(roundtext_record_r29);
-        round_key_r30 = roundtext ^ round_func(true_roundtext_r30) ^ true_ciphertext[1];
-
-        //printf("%x %x\n", roundtext, round_key_r30); 
-    }
-
-    //WHEN SFLL KEY IS NOT RECOVERED
-    if ((pos != -1) && (check_delta(delta[3], pos) == -1) && (sfll_recovered(sfll_key) == 0)){
-        recover_sfll_bits(delta[2], delta[3], pos, sfll_key);
-        print_sfll_key_record(sfll_key);   
     }
 
     //printf("\n");

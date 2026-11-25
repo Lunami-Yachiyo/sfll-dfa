@@ -24,7 +24,8 @@ int main(){
     uint16_t sfll = 0;
     while (sfll == 0) sfll = rand();
     //sfll = 0x5bec;
-    sfll = 0x3685;
+    //sfll = 0x3685;
+    //sfll = 0x41A8;
     printf("sfll = %x\n", sfll);
     //uint16_t input_sfll_key = sfll;
     uint16_t input_sfll_key = 0;
@@ -40,8 +41,6 @@ int main(){
     int sfll_key[16]; for (int idx=0; idx<16; idx++) sfll_key[idx] = -1;
     //STEP 1 OVER
 
-
-
     //STEP 2 GET TRUE AND FAULT CIPHERTEXT
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
@@ -53,14 +52,14 @@ int main(){
     }
     //STEP 2 OVER
 
-
-    
-    //STEP 3 GET K31
+    //STEP 3
+    //GET K31
     for (int idx=0; idx<16; idx++)
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
     uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
     int injection_pos = rand() % 16;
+    injection_pos = idx;
     fault_sfll_encryption(keys, plaintext, 30, idx, sfll, &input_sfll_key);
     uint16_t fault_ciphertext[2] = {plaintext[0], plaintext[1]};
     //printf("FAULT CIPHERTEXT = %x %x\n", fault_ciphertext[0],fault_ciphertext[1]);
@@ -77,10 +76,77 @@ int main(){
     printf("K31 = %4x\n", round_key[3]);
     //STEP 3 OVER
 
-    printf("%04x\n", input_sfll_key);
-    return 0;
+    //STEP 4
+    //GET X29
 
-    //STEP 4 GET K30
+    uint16_t x29 = 0;
+
+    // Initialize X29 record
+    for (int i = 0; i < 16; i++) {
+        roundtext_record[2][i] = -1;
+    }
+
+    // Recover X29
+    for (int idx = 0; idx < 16; idx++)
+    {
+        uint16_t plaintext[] = {text32[0], text32[1]};
+        uint16_t keys[] = {key64[0], key64[1], key64[2], key64[3]};
+
+        // Fault injection at round 29, bit idx
+        fault_sfll_encryption(
+            keys,
+            plaintext,
+            29,
+            idx,
+            sfll,
+            &input_sfll_key
+        );
+
+        uint16_t fault_ciphertext[2] = {
+            plaintext[0],
+            plaintext[1]
+        };
+
+        // Recover X29
+        x29 = dfa_x29_with_sfll(
+            true_ciphertext,
+            fault_ciphertext,
+            roundtext_record[2],
+            round_key[3],
+            round_key[2],
+            sfll_key,
+            &input_sfll_key
+        );
+    }
+
+    // Check whether X29 has been completely recovered
+    int complete = 1;
+
+    for (int i = 0; i < 16; i++) {
+        if (roundtext_record[2][i] == -1) {
+            complete = 0;
+            break;
+        }
+    }
+
+    if (complete) {
+
+        // Reconstruct X29 from recovered bits
+        x29 = 0;
+
+        for (int i = 0; i < 16; i++) {
+            if (roundtext_record[2][i] == 1) {
+                x29 |= (uint16_t)(1u << i);
+            }
+        }
+
+        printf("X29 = %04X\n", x29);
+
+    } else {
+        printf("X29 RECOVERY FAILED\n");
+    }
+
+    //GET K30
     for (int idx=0; idx<16; idx++)
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
@@ -95,13 +161,15 @@ int main(){
         roundtext_record[2],
         round_key[3],
         round_key[2],
-        sfll_key
+        sfll_key,
+        &input_sfll_key,
+        x29
     );      
     } 
     printf("K30 = %4x\n", round_key[2]);
     //STEP 4 OVER
 
-
+    return 0;
 
     //STEP 5 GET K29
     for (int idx=0; idx<16; idx++)
@@ -118,7 +186,8 @@ int main(){
         round_key[3],
         round_key[2],
         round_key[1],
-        sfll_key
+        sfll_key,
+        &input_sfll_key
     );    
     } 
     printf("K29 = %4x\n", round_key[1]);
@@ -142,7 +211,8 @@ int main(){
         round_key[2],
         round_key[1],
         round_key[0],
-        sfll_key
+        sfll_key,
+        &input_sfll_key
     );    
     }
     printf("K28 = %4x\n", round_key[0]);

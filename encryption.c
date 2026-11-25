@@ -170,7 +170,7 @@ void true_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], uint16_t sfll,
     //32 ROUNDS ENCRYPTION
     for (idx = 0; idx < NUM_ROUNDS; idx++) {
         
-        printf("%02d %04x %04x\n", idx, ciphertext[0], ciphertext[1]);
+        //printf("BEFORE: %02d %04x %04x\n", idx, ciphertext[0], ciphertext[1]);
 
         uint16_t original_input = ciphertext[0];
 
@@ -197,11 +197,13 @@ void true_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], uint16_t sfll,
         keys[3] = temp;    
         //printf("%04x\n", keys[0]);   
 
+        //printf("AFTER: %02d %04x %04x\n\n", idx, ciphertext[0], ciphertext[1]);
+
         // STRIP PART
         if (hamming_distance_uint16(original_input, sfll) == HAMMING_VALUE){
             //ciphertext[0] = ciphertext[0] ^ sfll;
             ciphertext[0] = FLIPBIT(ciphertext[0], 0);
-            printf("\tstripped\n");
+            //printf("\tstripped\n");
         }
         //STRIP PART OVER
 
@@ -209,7 +211,7 @@ void true_sfll_encryption(uint16_t keys[], uint16_t ciphertext[], uint16_t sfll,
         if (hamming_distance_uint16(original_input, *input_sfll_key) == HAMMING_VALUE){
             //ciphertext[0] = ciphertext[0] ^ sfll;
             ciphertext[0] = FLIPBIT(ciphertext[0], 0);
-            printf("\trestored\n");
+            //printf("\trestored\n");
         }
         //RESTORE PART OVER
     }
