@@ -7,6 +7,7 @@
 #include "encryption.h"
 #include "dfa.h"
 #include "decryption.h"
+#include "recover_x28_from_deltas.h"
 
 int main(){
     FILE *fp = fopen("result.csv", "w");
@@ -76,6 +77,8 @@ int main(){
     printf("K31 = %4x\n", round_key[3]);
     //STEP 3 OVER
 
+    return 0;
+
     //STEP 4
     //GET X29
 
@@ -118,6 +121,7 @@ int main(){
             &input_sfll_key
         );
     }
+
 
     // Check whether X29 has been completely recovered
     int complete = 1;
@@ -169,9 +173,72 @@ int main(){
     printf("K30 = %4x\n", round_key[2]);
     //STEP 4 OVER
 
-    return 0;
+    // STEP 5
+    // GET X28
 
-    //STEP 5 GET K29
+    uint16_t x28 = 0;
+
+    // Store 16 fault ciphertexts
+    uint16_t fault_ct28[16][2] = {{0}};
+
+    // Generate fault ciphertexts
+    for (int idx = 0; idx < 16; idx++)
+    {
+        uint16_t plaintext[] = {
+            text32[0],
+            text32[1]
+        };
+
+        uint16_t keys[] = {
+            key64[0],
+            key64[1],
+            key64[2],
+            key64[3]
+        };
+
+        // Fault injection at round 28
+        fault_sfll_encryption(
+            keys,
+            plaintext,
+            28,
+            idx,
+            sfll,
+            &input_sfll_key
+        );
+
+        fault_ct28[idx][0] = plaintext[0];
+        fault_ct28[idx][1] = plaintext[1];
+    }
+
+    // Recover X28
+    X28Recovery result = dfa_recover_x28(
+        true_ciphertext,
+        fault_ct28,
+        round_key[3],   // K31
+        round_key[2],   // K30
+        x29
+    );
+
+    // Check recovery result
+    if (!result.success || !result.unique)
+    {
+        printf(
+            "X28 RECOVERY FAILED: candidates = %u\n",
+            (unsigned)result.candidates
+        );
+
+        fclose(fp);
+        return 1;
+    }
+
+    // Save recovered X28
+    x28 = result.x28;
+
+    printf("X28 = %04X\n", x28);
+    printf("S31_NORMAL = %d\n", result.s31_normal);
+    printf("S30_NORMAL = %d\n", result.s30_normal);
+
+    //GET K29
     for (int idx=0; idx<16; idx++)
     {
     uint16_t plaintext[] = {text32[0], text32[1]};
@@ -193,7 +260,7 @@ int main(){
     printf("K29 = %4x\n", round_key[1]);
     //STEP 5 OVER
 
-
+    return 0;
 
     //STEP 6 GET K28
     for (int idx=0; idx<16; idx++)
